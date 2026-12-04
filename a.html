@@ -64,10 +64,20 @@
 
   /* 옵션 시트 */
   .dim { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 20; }
-  .sheet { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; background: #FFF; border-radius: 18px 18px 0 0; z-index: 21; padding: 10px 16px 0; max-height: 85vh; overflow-y: auto; }
-  .handle { width: 40px; height: 4px; border-radius: 2px; background: #D5D5D5; margin: 0 auto 14px; }
-  .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .sheet { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; background: #FFF; border-radius: 18px 18px 0 0; z-index: 21; padding: 10px 16px 0; max-height: 85vh; max-height: 85dvh; display: flex; flex-direction: column; overflow: hidden; }
+  .handle { flex: none; width: 40px; height: 4px; border-radius: 2px; background: #D5D5D5; margin: 0 auto 14px; }
+  .sheet-head { flex: none; display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
   .sheet-head b { font-size: 17px; }
+  .sheet-content { min-height: 0; margin: 0 -16px; padding: 0 16px; overflow-y: auto; overscroll-behavior-y: contain; }
+  .sheet-guide { margin-bottom: 16px; }
+  .sheet-guide h2 { font-size: 15px; margin-bottom: 8px; }
+  .measure-scroll { overflow-x: auto; }
+  .measure-scroll table { font-variant-numeric: tabular-nums; }
+  .measure-scroll th, .measure-scroll td { padding-inline: 8px; white-space: nowrap; }
+  .model-fit { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 10px 12px; background: #F7F7F7; border-radius: 10px; font-size: 13px; line-height: 1.5; }
+  .model-fit div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
+  .model-fit dt { color: #666; }
+  .model-fit dd { font-weight: 600; }
   .sheet .label { font-size: 13px; color: #666; margin-bottom: 8px; }
   .radio { width: 100%; display: flex; align-items: center; gap: 10px; padding: 13px 14px; border: 1px solid #E2E2E2; border-radius: 10px; margin-bottom: 8px; font-size: 15px; }
   .radio .dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #BBB; flex: none; }
@@ -76,20 +86,7 @@
   .radio .stock { margin-left: auto; font-size: 13px; color: #E5484D; }
   .radio:disabled { color: #BBB; }
   .warn { font-size: 13px; color: #E5484D; margin: 4px 0 8px; }
-  .sheet .bottom-bar { position: sticky; transform: none; left: 0; margin: 8px -16px 0; width: auto; }
-
-  /* 옵션 시트 내 사이즈 가이드 */
-  .sheet .size-guide { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 12px; margin-bottom: 16px; background: #F7F7F7; border-radius: 10px; }
-  .model-fit { font-size: 13px; line-height: 1.6; }
-  .measure-trigger { min-height: 44px; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-  .measure-dialog { position: fixed; inset: 0; margin: auto; width: calc(100% - 32px); max-width: 398px; max-height: 85vh; max-height: 85dvh; padding: 20px 16px; border: 0; border-radius: 16px; overflow-y: auto; color: #111; background: #FFF; }
-  .measure-dialog::backdrop { background: rgba(0,0,0,0.45); }
-  .measure-dialog .sheet-head { gap: 8px; margin-bottom: 16px; }
-  .measure-dialog h2 { font-size: 17px; }
-  .measure-close { flex: none; width: 44px; height: 44px; border: 1px solid #E2E2E2; border-radius: 50%; font-size: 18px; }
-  .measure-scroll { overflow-x: auto; }
-  .measure-dialog table { min-width: 260px; }
-  .measure-dialog caption { text-align: left; font-size: 13px; color: #666; margin-bottom: 12px; }
+  .sheet .bottom-bar { position: static; flex: none; transform: none; margin: 0 -16px; width: auto; }
 
   /* 장바구니 */
   .cart-item { display: flex; gap: 12px; padding: 16px; border-bottom: 1px solid #F0F0F0; }
@@ -302,28 +299,53 @@ function DetailPage() {
 // ===================================================
 function openSheet() { state.sheetOpen = true; render(); }
 function closeSheet() { state.sheetOpen = false; state.selectedSize = null; state.warn = false; render(); }
-function pickSize(size) { state.selectedSize = size; state.warn = false; render(); }
+function pickSize(size) { state.selectedSize = size; state.warn = false; refreshOptionSheet(); }
 
-function openMeasure() {
-  const dialog = document.getElementById("measure-dialog");
-  if (dialog && !dialog.open) dialog.showModal();
+function refreshOptionSheet() {
+  const sheet = document.querySelector(".sheet");
+  const content = sheet.querySelector(".sheet-content");
+  const scrollTop = content.scrollTop;
+  const scrollLeft = content.querySelector(".measure-scroll")?.scrollLeft;
+  const buttonIndex = Array.from(sheet.querySelectorAll("button")).indexOf(document.activeElement);
+
+  render();
+
+  const nextSheet = document.querySelector(".sheet");
+  const nextContent = nextSheet.querySelector(".sheet-content");
+  nextContent.scrollTop = scrollTop;
+  if (scrollLeft !== undefined) nextContent.querySelector(".measure-scroll").scrollLeft = scrollLeft;
+  nextSheet.querySelectorAll("button")[buttonIndex]?.focus({ preventScroll: true });
 }
 
-function MeasureDialog(p) {
-  if (!p.measure) return "";
-  return `<dialog id="measure-dialog" class="measure-dialog" aria-labelledby="measure-title">
-    <div class="sheet-head">
-      <h2 id="measure-title">실측 사이즈 (cm)</h2>
-      <button class="measure-close" aria-label="닫기" onclick="document.getElementById('measure-dialog').close()" autofocus>X</button>
-    </div>
-    <div class="measure-scroll" tabindex="0" role="region" aria-label="실측 사이즈표">
-      <table>
-        <caption>${p.name}</caption>
-        <thead><tr><th scope="col">사이즈</th>${p.measure.cols.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead>
-        <tbody>${Object.entries(p.measure.rows).map(([size, values]) => `<tr><th scope="row">${size}</th>${values.map((value) => `<td>${value}</td>`).join("")}</tr>`).join("")}</tbody>
+function SheetMeasurements(measure) {
+  if (!measure?.cols?.length || !measure.rows) return "";
+  const rows = Object.entries(measure.rows);
+  if (!rows.length) return "";
+
+  return `<section class="sheet-guide">
+    <h2 id="sheet-measurements">실측 사이즈 (cm)</h2>
+    <div class="measure-scroll" tabindex="0" role="region" aria-labelledby="sheet-measurements">
+      <table aria-labelledby="sheet-measurements">
+        <thead><tr><th scope="col">사이즈</th>${measure.cols.map((col) => `<th scope="col">${col}</th>`).join("")}</tr></thead>
+        <tbody>${rows.map(([size, values]) => `<tr><th scope="row">${size}</th>${measure.cols.map((_, index) => `<td>${values[index] ?? ""}</td>`).join("")}</tr>`).join("")}</tbody>
       </table>
     </div>
-  </dialog>`;
+  </section>`;
+}
+
+function SheetModelFit(model) {
+  if (!model) return "";
+  const fields = [
+    { label: "키", value: model.height, unit: "cm" },
+    { label: "몸무게", value: model.weight, unit: "kg" },
+    { label: "착용 사이즈", value: model.size, unit: "" }
+  ].filter(({ value }) => value != null && String(value).trim() !== "");
+  if (!fields.length) return "";
+
+  return `<section class="sheet-guide">
+    <h2>모델 착용 정보</h2>
+    <dl class="model-fit">${fields.map(({ label, value, unit }) => `<div><dt>${label}</dt><dd>${value}${unit}</dd></div>`).join("")}</dl>
+  </section>`;
 }
 
 function OptionSheet(p) {
@@ -331,26 +353,25 @@ function OptionSheet(p) {
     <div class="sheet" role="dialog" aria-label="옵션 선택">
       <div class="handle"></div>
       <div class="sheet-head"><b>옵션 선택</b></div>
-      ${p.model || p.measure ? `<div class="size-guide">
-        ${p.model ? `<p class="model-fit">모델 ${p.model.height}cm · ${p.model.size} 착용</p>` : ""}
-        ${p.measure ? `<button class="measure-trigger" onclick="openMeasure()" aria-haspopup="dialog" aria-controls="measure-dialog">실측표 보기 ›</button>` : ""}
-      </div>` : ""}
-      <p class="label">사이즈</p>
-      ${p.sizes.map((s) => `
-        <button class="radio ${state.selectedSize === s.size ? "on" : ""}" ${s.stock === "품절" ? "disabled" : ""} onclick="pickSize('${s.size}')">
-          <span class="dot"></span>${s.size}${s.stock !== "있음" ? `<span class="stock">${s.stock}</span>` : ""}
-        </button>`).join("")}
-      ${state.warn ? `<p class="warn">사이즈를 선택해주세요</p>` : ""}
+      <div class="sheet-content">
+        ${SheetMeasurements(p.measure)}
+        ${SheetModelFit(p.model)}
+        <p class="label">사이즈</p>
+        ${p.sizes.map((s) => `
+          <button class="radio ${state.selectedSize === s.size ? "on" : ""}" ${s.stock === "품절" ? "disabled" : ""} onclick="pickSize('${s.size}')">
+            <span class="dot"></span>${s.size}${s.stock !== "있음" ? `<span class="stock">${s.stock}</span>` : ""}
+          </button>`).join("")}
+      </div>
+      ${state.warn ? `<p class="warn" role="alert">사이즈를 선택해주세요</p>` : ""}
       <div class="bottom-bar">
         <button class="btn line" onclick="addToCart(false)">장바구니</button>
         <button class="btn" onclick="addToCart(true)">바로 구매</button>
       </div>
-      ${MeasureDialog(p)}
     </div>`;
 }
 
 function addToCart(buyNow) {
-  if (!state.selectedSize) { state.warn = true; render(); return; }
+  if (!state.selectedSize) { state.warn = true; refreshOptionSheet(); return; }
   const item = state.cart.find((i) => i.id === state.productId && i.size === state.selectedSize);
   if (item) item.qty += 1; else state.cart.push({ id: state.productId, size: state.selectedSize, qty: 1 });
   if (buyNow) { go("cart"); return; }
