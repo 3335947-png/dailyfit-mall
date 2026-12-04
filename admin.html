@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>운영자 페이지 | 데일리핏</title>
+<style>
+  :root {
+    color-scheme: light;
+    --background: #f5f6f8;
+    --ink: #171e28;
+    --muted: #566171;
+    --line: #e0e5eb;
+    --accent: #253d65;
+    --soft-accent: #edf2fa;
+    --error: #a52a31;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--background);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  [hidden] { display: none !important; }
+  h1, h2, p { margin: 0; }
+  button, input, select { font: inherit; }
+  button, a, input, select { -webkit-tap-highlight-color: transparent; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid #426cb0; outline-offset: 3px; }
+  .wrap { width: min(1200px, calc(100% - 48px)); margin-inline: auto; }
+  .top { background: #fff; border-bottom: 1px solid var(--line); }
+  .top .wrap, .menu, .roles, .panel-head, .section-head, .actions {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .top .wrap { justify-content: space-between; flex-wrap: wrap; min-height: 70px; padding-block: 12px; }
+  .brand { font-size: 18px; font-weight: 850; letter-spacing: -.04em; }
+  .menu { flex-wrap: wrap; gap: 8px; }
+  .roles { gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: var(--background); }
+  .button {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 38px;
+    padding: 8px 13px; border: 1px solid var(--line); border-radius: 8px;
+    background: #fff; color: var(--ink); font-size: 13px; font-weight: 700;
+    text-decoration: none; white-space: nowrap;
+  }
+  .button:hover { background: #f2f5f9; }
+  .role { min-height: 32px; padding: 5px 11px; border-color: transparent; background: transparent; }
+  .role[aria-pressed="true"] { background: #fff; color: var(--accent); border-color: var(--line); }
+  .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .primary:hover { background: #1a3053; }
+  .danger { color: var(--error); }
+  .text-button { background: transparent; border-color: transparent; }
+  .page { padding-block: 35px 48px; }
+  h1 { margin-bottom: 22px; font-size: clamp(25px, 4vw, 31px); letter-spacing: -.055em; }
+  h2 { font-size: 17px; letter-spacing: -.035em; }
+  .layout { display: grid; grid-template-columns: 285px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 2px 5px #17233708; }
+  .panel-head { justify-content: space-between; padding: 19px 20px; border-bottom: 1px solid var(--line); }
+  .count, .product-id, .hint { color: var(--muted); font-size: 13px; }
+  .product-id { margin-top: 5px; }
+  .products { list-style: none; padding: 8px; margin: 0; }
+  .product {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px;
+    width: 100%; border: 1px solid transparent; border-radius: 8px; padding: 12px 10px;
+    background: #fff; color: var(--ink); text-align: left;
+  }
+  .product:hover { background: #f6f8fb; }
+  .product[aria-current="true"] { background: var(--soft-accent); border-color: #d9e3f2; }
+  .product strong { font-size: 13px; overflow-wrap: anywhere; }
+  .product span { display: block; }
+  .badge { display: inline-block; padding: 5px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .unentered { background: #eef0f3; color: #465362; }
+  .pending { background: #fff3d8; color: #704b04; }
+  .approved { background: #e4f4e9; color: #21633b; }
+  .changes { background: #fce9eb; color: #91343e; }
+  .detail-head { padding: 22px 24px; }
+  .detail-head h2 { font-size: clamp(19px, 3vw, 24px); }
+  .section { padding: 20px 24px; }
+  .section + .section { border-top: 1px solid var(--line); }
+  .section-head { justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+  .section-title { font-size: 16px; margin: 0; }
+  .hint { line-height: 1.55; }
+  .measure-wrap { margin-top: 13px; overflow-x: auto; }
+  table { width: 100%; table-layout: fixed; border: 1px solid var(--line); border-spacing: 0; border-radius: 8px; }
+  th, td { padding: 8px; text-align: center; font-size: 13px; overflow-wrap: anywhere; }
+  thead th { background: #f6f8fa; color: #3f4c5d; }
+  thead th:first-child { border-top-left-radius: 8px; }
+  thead th:last-child { border-top-right-radius: 8px; }
+  th:first-child { width: 27%; text-align: left; }
+  .remove-col { width: 58px; }
+  tbody th, tbody td { border-top: 1px solid var(--line); }
+  .fit-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .fit-fields label { display: grid; gap: 6px; font-size: 13px; font-weight: 650; }
+  input, select {
+    width: 100%; min-width: 0; height: 38px; padding: 6px 9px; border: 1px solid #cad3de;
+    border-radius: 6px; color: var(--ink); background: #fff; font-size: 14px;
+  }
+  td input { text-align: center; }
+  td .button { padding-inline: 3px; }
+  input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--error); }
+  input[readonly], select:disabled { background: #f6f8fa; border-color: var(--line); color: var(--muted); opacity: 1; }
+  .actions { flex-wrap: wrap; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid var(--line); }
+  .message { margin-right: auto; color: var(--accent); font-size: 13px; line-height: 1.5; }
+  .message.error { color: var(--error); }
+  @media (max-width: 850px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .products { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  }
+  @media (max-width: 500px) {
+    .wrap { width: calc(100% - 24px); }
+    .page { padding-top: 23px; }
+    .products { grid-template-columns: 1fr; }
+    .panel-head, .section, .actions { padding-inline: 12px; }
+    .fit-fields { grid-template-columns: 1fr; }
+    .remove-col { width: 43px; }
+    th, td { padding: 5px 3px; }
+    input, select { padding-inline: 4px; }
+    .message { flex-basis: 100%; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="brand">데일리핏 운영자 페이지</p>
+    <nav class="menu" aria-label="운영자 메뉴">
+      <div class="roles" role="group" aria-label="역할 전환">
+        <button class="button role" type="button" data-role="author" aria-pressed="true">작성자</button>
+        <button class="button role" type="button" data-role="reviewer" aria-pressed="false">검토자</button>
+      </div>
+      <a class="button" href="a.html" target="_blank" rel="noopener">고객 화면</a>
+      <button class="button text-button danger" id="reset" type="button">데이터 초기화</button>
+    </nav>
+  </div>
+</header>
+<main class="wrap page">
+  <h1>상품 실측 관리</h1>
+  <div class="layout">
+    <aside class="panel" aria-labelledby="products-title">
+      <div class="panel-head"><h2 id="products-title">상품 목록</h2><span class="count" id="count"></span></div>
+      <ul class="products" id="products"></ul>
+    </aside>
+    <section class="panel" aria-labelledby="product-title">
+      <header class="panel-head detail-head">
+        <div><h2 id="product-title"></h2><p class="product-id" id="product-id"></p></div>
+        <span id="product-status" aria-live="polite"></span>
+      </header>
+      <form id="editor" novalidate>
+        <section class="section" aria-labelledby="measure-title">
+          <div class="section-head">
+            <h3 class="section-title" id="measure-title">실측 정보 (cm)</h3>
+            <button class="button" id="add-row" type="button">+ 실측 항목 추가</button>
+          </div>
+          <p class="hint" id="measure-hint">검수 요청에 필요한 항목은 허리, 허벅지, 밑위, 총장입니다. 실측값은 1~200cm로 입력해 주세요.</p>
+          <div class="measure-wrap" id="measurements"></div>
+        </section>
+        <section class="section" aria-labelledby="model-title">
+          <div class="section-head"><h3 class="section-title" id="model-title">모델 착용 정보</h3></div>
+          <div class="fit-fields" id="model-fields"></div>
+        </section>
+        <div class="actions">
+          <p class="message" id="message" role="status" aria-live="polite"></p>
+          <div id="buttons"></div>
+        </div>
+      </form>
+    </section>
+  </div>
+</main>
+<script>
+  // a.html과 같은 저장 키와 상품별 { status, measure, model } 구조를 사용합니다.
+  const STORAGE_KEY = "dailyfit.productFits.v1";
+  const DEFAULT_ITEMS = ["허리", "허벅지", "밑위", "총장"];
+  const STATUS = { unentered: "미입력", pending: "검수 대기", approved: "검수 완료", changes: "수정 요청" };
+  const PRODUCTS = [
+    { id: "denim", name: "와이드 데님 팬츠", sizes: ["S", "M", "L"], status: "approved",
+      measure: { cols: DEFAULT_ITEMS, rows: { S: [72, 31, 28, 100], M: [76, 32.5, 29, 101], L: [80, 34, 30, 102] } },
+      model: { height: 168, weight: 54, size: "M" } },
+    { id: "tee", name: "베이직 반팔 티셔츠", sizes: ["S", "M", "L"], status: "approved",
+      measure: { cols: ["어깨", "가슴", "총장"], rows: { S: [44, 50, 66], M: [46, 53, 68], L: [48, 56, 70] } } },
+    { id: "shirt", name: "오버핏 린넨 셔츠", sizes: ["M", "L"], status: "approved",
+      model: { height: 172, weight: 56, size: "M" } },
+    { id: "cardigan", name: "울 블렌드 니트 가디건", sizes: ["FREE"], status: "approved",
+      measure: { cols: ["어깨", "가슴", "총장"], rows: { FREE: [50, 58, 64] } },
+      model: { height: 166, weight: 50, size: "FREE" } },
+    { id: "skirt", name: "코튼 롱 스커트", sizes: ["S", "M"] },
+    { id: "bag", name: "캔버스 숄더백", sizes: ["ONE SIZE"] }
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]
+  ));
+  const initialRecord = ({ status = "unentered", measure = null, model = null }) => ({ status, measure, model });
+  const initialData = () => Object.fromEntries(PRODUCTS.map((product) => [product.id, initialRecord(product)]));
+
+  function readData() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      return saved && !Array.isArray(saved) && typeof saved === "object" ? saved : initialData();
+    } catch {
+      return initialData();
+    }
+  }
+
+  function recordFor(data, product) {
+    return data[product.id] ?? initialRecord(product);
+  }
+
+  let data = readData();
+  let product = PRODUCTS[0];
+  let role = "author";
+  let busy = false;
+  const drafts = new Map();
+
+  function makeDraft(record) {
+    const rows = (record.measure?.cols ?? DEFAULT_ITEMS).map((name, index) => ({
+      name, values: product.sizes.map((size) => String(record.measure?.rows[size]?.[index] ?? ""))
+    }));
+    return {
+      base: record,
+      rows,
+      model: { height: String(record.model?.height ?? ""), weight: String(record.model?.weight ?? ""), size: record.model?.size ?? "" },
+      dirty: false
+    };
+  }
+
+  function currentDraft() {
+    if (!drafts.has(product.id)) drafts.set(product.id, makeDraft(recordFor(data, product)));
+    return drafts.get(product.id);
+  }
+
+  function badge(status) {
+    const state = Object.hasOwn(STATUS, status) ? status : "unentered";
+    return `<span class="badge ${state}">${STATUS[state]}</span>`;
+  }
+
+  function showMessage(message = "", error = false) {
+    $("message").textContent = message;
+    $("message").classList.toggle("error", error);
+  }
+
+  function renderProducts() {
+    $("count").textContent = `${PRODUCTS.length}개`;
+    $("products").innerHTML = PRODUCTS.map((item) => `
+      <li><button type="button" class="product" data-product="${item.id}" aria-current="${item === product}">
+        <span><strong>${item.name}</strong><span class="product-id">${item.id}</span></span>
+        ${badge(recordFor(data, item).status)}
+      </button></li>`).join("");
+    $("product-status").innerHTML = badge(recordFor(data, product).status);
+  }
+
+  function renderMeasurements(readOnly, rows) {
+    $("add-row").hidden = readOnly;
+    $("measure-hint").hidden = readOnly;
+    $("measurements").innerHTML = rows.length ? `
+      <table aria-label="실측 정보 (cm)">
+        <thead><tr><th scope="col">실측 항목</th>${product.sizes.map((size) => `<th scope="col">${size}</th>`).join("")}
+          ${readOnly ? "" : '<th class="remove-col" scope="col">삭제</th>'}
+        </tr></thead>
+        <tbody>${rows.map(({ name, values }, row) => `
+          <tr>
+            <th scope="row">${readOnly ? escapeHtml(name) : `<input type="text" id="name-${row}" data-row="${row}" aria-label="실측 항목 ${row + 1} 이름" value="${escapeHtml(name)}">`}</th>
+            ${values.map((value, column) => `
+              <td>${readOnly ? (escapeHtml(value) || "—") : `<input type="text" inputmode="decimal" id="value-${row}-${column}" data-row="${row}"
+                data-column="${column}" aria-label="${escapeHtml(name || `실측 항목 ${row + 1}`)} ${product.sizes[column]} (cm)" value="${escapeHtml(value)}">`}</td>`).join("")}
+            ${readOnly ? "" : `<td><button class="button text-button danger" data-remove="${row}" aria-label="${escapeHtml(name || `실측 항목 ${row + 1}`)} 삭제" type="button">삭제</button></td>`}
+          </tr>`).join("")}</tbody>
+      </table>` : '<p class="hint">등록된 실측 정보가 없습니다.</p>';
+  }
+
+  function renderDetail() {
+    const record = recordFor(data, product);
+    const readOnly = role === "reviewer";
+    const draft = readOnly ? null : currentDraft();
+    const rows = readOnly ? (record.measure?.cols ?? []).map((name, index) => ({
+      name, values: product.sizes.map((size) => record.measure.rows[size]?.[index])
+    })) : draft.rows;
+    const model = readOnly ? record.model : draft.model;
+
+    $("product-title").textContent = product.name;
+    $("product-id").textContent = `상품 번호 ${product.id}`;
+    renderMeasurements(readOnly, rows);
+    $("model-fields").innerHTML = readOnly && !model ? '<p class="hint">등록된 모델 착용 정보가 없습니다.</p>' : `
+      <label>모델 키(cm)<input id="model-height" data-model="height" type="text" inputmode="decimal"
+        value="${escapeHtml(model.height)}" ${readOnly ? "readonly" : ""}></label>
+      <label>모델 몸무게(kg)<input id="model-weight" data-model="weight" type="text" inputmode="decimal"
+        value="${escapeHtml(model.weight)}" ${readOnly ? "readonly" : ""}></label>
+      <label>모델 착용 사이즈<select id="model-size" data-model="size" ${readOnly ? "disabled" : ""}>
+        <option value="">선택</option>
+        ${product.sizes.map((size) => `<option ${model.size === size ? "selected" : ""}>${size}</option>`).join("")}
+      </select></label>`;
+    $("buttons").innerHTML = readOnly ? (record.status === "pending" ? `
+      <button class="button danger" type="submit" value="changes">수정 요청</button>
+      <button class="button primary" type="submit" value="approved">검수 완료</button>` : "") : `
+      <button class="button" type="submit" value="save">저장</button>
+      <button class="button primary" type="submit" value="request">검수 요청</button>`;
+    showMessage(readOnly && record.status !== "pending" ? "검수 대기 상태의 상품을 검수할 수 있습니다." : "");
+  }
+
+  function render() {
+    renderProducts();
+    renderDetail();
+  }
+
+  function numberFrom(value) {
+    const normalized = value.trim();
+    return /^\d+(?:\.\d+)?$/.test(normalized) ? Number(normalized) : NaN;
+  }
+
+  function collect(draft, requireComplete) {
+    const names = draft.rows.map((row) => row.name.trim());
+    const inputErrors = [];
+    const errors = new Set();
+    function invalid(id, message) {
+      inputErrors.push($(id));
+      errors.add(message);
+    }
+    const rows = Object.fromEntries(product.sizes.map((size) => [size, []]));
+    draft.rows.forEach(({ values }, row) => {
+      const name = names[row];
+      if (!name || names.indexOf(name) !== row) {
+        invalid(`name-${row}`, "실측 항목 이름을 입력하고 중복된 이름을 확인해 주세요.");
+      }
+      values.forEach((value, column) => {
+        const numeric = numberFrom(value);
+        if ((!value.trim() && requireComplete) || (value.trim() && !(numeric >= 1 && numeric <= 200))) {
+          invalid(`value-${row}-${column}`, "각 사이즈의 실측값을 1~200cm 범위의 숫자로 입력해 주세요.");
+        }
+        rows[product.sizes[column]].push(value.trim() ? numeric : null);
+      });
+    });
+    if (requireComplete && DEFAULT_ITEMS.some((name) => !names.includes(name))) {
+      errors.add("필수 실측 항목인 허리, 허벅지, 밑위, 총장을 모두 입력해 주세요.");
+    }
+
+    const { height, weight, size } = draft.model;
+    let model = null;
+    if (height.trim() || weight.trim() || size) {
+      model = { height: numberFrom(height), weight: numberFrom(weight), size };
+      for (const field of ["height", "weight"]) {
+        if (!(Number.isFinite(model[field]) && model[field] > 0)) {
+          invalid(`model-${field}`, "모델 키와 몸무게를 양수로 입력해 주세요.");
+        }
+      }
+      if (!product.sizes.includes(size)) invalid("model-size", "상품의 모델 착용 사이즈를 선택해 주세요.");
+    }
+    if (errors.size) {
+      inputErrors.forEach((input) => input.setAttribute("aria-invalid", "true"));
+      showMessage([...errors].join(" "), true);
+      (inputErrors[0] ?? $("add-row")).focus();
+      return null;
+    }
+    return { measure: { cols: names, rows }, model };
+  }
+
+  function complete(record) {
+    const { measure, model } = record;
+    return measure && DEFAULT_ITEMS.every((item) => measure.cols.includes(item))
+      && new Set(measure.cols).size === measure.cols.length
+      && measure.cols.every((name) => name.trim())
+      && Object.keys(measure.rows).length === product.sizes.length
+      && product.sizes.every((size) => {
+        const values = measure.rows[size];
+        return values?.length === measure.cols.length
+          && values.every((value) => typeof value === "number" && value >= 1 && value <= 200);
+      })
+      && (!model || (Number.isFinite(model.height) && model.height > 0
+        && Number.isFinite(model.weight) && model.weight > 0 && product.sizes.includes(model.size)));
+  }
+
+  async function updateStorage(update) {
+    if (busy) return false;
+    busy = true;
+    try {
+      // 같은 출처의 여러 운영자 탭에서 최신 데이터를 읽고 변경을 직렬화합니다.
+      const commit = () => {
+        const updated = update(readData());
+        if (updated) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+          data = updated;
+          return true;
+        }
+        return false;
+      };
+      return navigator.locks ? await navigator.locks.request(STORAGE_KEY, commit) : commit();
+    } catch {
+      showMessage("데이터를 저장할 수 없습니다. 브라우저 저장소를 확인해 주세요.", true);
+      return false;
+    } finally {
+      busy = false;
+    }
+  }
+
+  document.querySelector(".roles").addEventListener("click", (event) => {
+    const nextRole = event.target.dataset.role;
+    if (!nextRole || nextRole === role || busy) return;
+    role = nextRole;
+    document.querySelectorAll("[data-role]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.role === role));
+    });
+    data = readData();
+    render();
+  });
+
+  $("products").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-product]");
+    if (!button || busy) return;
+    product = PRODUCTS.find(({ id }) => id === button.dataset.product);
+    renderProducts();
+    $("products").querySelector('[aria-current="true"]').focus({ preventScroll: true });
+    renderDetail();
+  });
+
+  $("add-row").addEventListener("click", () => {
+    if (role !== "author" || busy) return;
+    const draft = currentDraft();
+    draft.rows.push({ name: "", values: product.sizes.map(() => "") });
+    draft.dirty = true;
+    renderMeasurements(false, draft.rows);
+    $(`name-${draft.rows.length - 1}`).focus();
+  });
+
+  $("measurements").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-remove]");
+    if (!button || role !== "author" || busy) return;
+    const draft = currentDraft();
+    const index = Number(button.dataset.remove);
+    draft.rows.splice(index, 1);
+    draft.dirty = true;
+    renderMeasurements(false, draft.rows);
+    ($(`name-${Math.min(index, draft.rows.length - 1)}`) ?? $("add-row")).focus();
+  });
+
+  $("editor").addEventListener("input", (event) => {
+    if (role !== "author" || busy) return;
+    const input = event.target;
+    const { row, column, model } = input.dataset;
+    const draft = currentDraft();
+    if (model) draft.model[model] = input.value;
+    else if (column !== undefined) draft.rows[row].values[column] = input.value;
+    else if (row !== undefined) {
+      draft.rows[row].name = input.value;
+      product.sizes.forEach((size, index) => {
+        $(`value-${row}-${index}`).setAttribute("aria-label", `${input.value || `실측 항목 ${Number(row) + 1}`} ${size} (cm)`);
+      });
+      input.closest("tr").querySelector("[data-remove]").setAttribute("aria-label", `${input.value || "실측 항목"} 삭제`);
+    }
+    draft.dirty = true;
+    input.removeAttribute("aria-invalid");
+  });
+
+  $("editor").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    $("editor").querySelectorAll("[aria-invalid]").forEach((input) => input.removeAttribute("aria-invalid"));
+    const action = event.submitter?.value;
+    const draft = role === "author" ? currentDraft() : null;
+    const viewed = draft?.base ?? recordFor(data, product);
+    let fit;
+    if (role === "author") {
+      if (action !== "save" && action !== "request") return;
+      if (action === "save" && !draft.dirty) {
+        showMessage("변경된 정보가 없습니다.");
+        return;
+      }
+      fit = collect(draft, action === "request");
+      if (!fit) return;
+    } else if (action !== "approved" && action !== "changes") return;
+
+    let message;
+    const saved = await updateStorage((latest) => {
+      const current = recordFor(latest, product);
+      if (JSON.stringify(current) !== JSON.stringify(viewed)) {
+        data = latest;
+        drafts.delete(product.id);
+        render();
+        showMessage("다른 탭에서 이 상품이 변경되어 최신 정보를 불러왔습니다. 내용을 확인해 주세요.", true);
+        return null;
+      }
+      let next;
+      if (role === "author") {
+        const changed = JSON.stringify(fit.measure) !== JSON.stringify(current.measure)
+          || JSON.stringify(fit.model) !== JSON.stringify(current.model);
+        const status = action === "request" ? "pending"
+          : changed && current.status !== "changes" ? "unentered" : current.status;
+        next = { status, ...fit };
+        message = action === "request" ? "검수를 요청했습니다." : "저장했습니다.";
+        if (action === "save" && !complete(next)) {
+          message += " 검수 요청 전에 필수 항목과 비어 있는 실측값을 입력해 주세요.";
+        }
+      } else {
+        if (current.status !== "pending") return null;
+        if (action === "approved" && !complete(current)) {
+          showMessage("필수 실측값과 상품의 사이즈 옵션을 확인해 주세요.", true);
+          return null;
+        }
+        next = { ...current, status: action };
+        message = action === "approved" ? "검수를 완료했습니다." : "수정을 요청했습니다.";
+      }
+      return { ...latest, [product.id]: next };
+    });
+    if (!saved) return;
+    drafts.delete(product.id);
+    render();
+    showMessage(message);
+  });
+
+  $("reset").addEventListener("click", async () => {
+    if (busy || !window.confirm("저장된 상품 정보를 삭제하고 초기 테스트 데이터로 복구하시겠습니까?")) return;
+    if (!await updateStorage(initialData)) return;
+    drafts.clear();
+    render();
+    showMessage("초기 테스트 데이터로 복구했습니다.");
+  });
+
+  window.addEventListener("storage", (event) => {
+    if (event.key !== STORAGE_KEY && event.key !== null) return;
+    const prior = recordFor(data, product);
+    data = readData();
+    for (const [id, draft] of drafts) {
+      if (!draft.dirty) drafts.delete(id);
+    }
+    renderProducts();
+    if (JSON.stringify(prior) === JSON.stringify(recordFor(data, product))) return;
+    if (role === "reviewer" || !drafts.get(product.id)?.dirty) renderDetail();
+    else showMessage("이 상품의 저장 정보가 다른 탭에서 변경되었습니다.", true);
+  });
+
+  render();
+</script>
+</body>
+</html>

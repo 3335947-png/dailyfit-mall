@@ -201,6 +201,31 @@ const won = (n) => n.toLocaleString("ko-KR") + "원";
 const salePrice = (p) => Math.round(p.price * (100 - p.discount) / 100 / 100) * 100;
 const findProduct = (id) => PRODUCTS.find((p) => p.id === id);
 const cartCount = () => state.cart.reduce((s, i) => s + i.qty, 0);
+// admin.html과 같은 저장 키와 상품별 { status, measure, model } 구조를 사용합니다.
+const FIT_STORAGE_KEY = "dailyfit.productFits.v1";
+const INITIAL_APPROVED = new Set(["denim", "tee", "shirt", "cardigan"]);
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => (
+  { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]
+));
+
+function readFits() {
+  try {
+    return JSON.parse(localStorage.getItem(FIT_STORAGE_KEY)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+let storedFits = readFits();
+
+function visibleFit(product) {
+  const fit = storedFits[product.id] ?? {
+    status: INITIAL_APPROVED.has(product.id) ? "approved" : "unentered",
+    measure: product.measure,
+    model: product.model
+  };
+  return fit.status === "approved" ? { measure: fit.measure, model: fit.model } : { measure: null, model: null };
+}
 
 function go(page, productId) {
   state.page = page;
@@ -267,15 +292,18 @@ function HomePage() {
 // 5. 화면: 상품 상세
 // ===================================================
 function DetailPage() {
-  const p = findProduct(state.productId);
+  const product = findProduct(state.productId);
+  const p = { ...product, ...visibleFit(product) };
   const detailImages = Array.from({ length: 12 }, (_, i) => `<div class="detail-img">상세 이미지 ${i + 1}/12</div>`).join("");
   // 실측 사이즈 표: 상세 이미지 12장 아래, 페이지 맨 아래에 있음
   const sizeTable = p.measure ? `
     <div class="size-table">
       <h4>실측 사이즈 (cm)</h4>
-      <table><tr><th>사이즈</th>${p.measure.cols.map((c) => `<th>${c}</th>`).join("")}</tr>
-      ${Object.entries(p.measure.rows).map(([s, v]) => `<tr><td>${s}</td>${v.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}
-      </table>
+      <div class="measure-scroll" tabindex="0" role="region" aria-label="실측 사이즈표">
+        <table><tr><th>사이즈</th>${p.measure.cols.map((c) => `<th>${escapeHtml(c)}</th>`).join("")}</tr>
+        ${Object.entries(p.measure.rows).map(([s, v]) => `<tr><td>${escapeHtml(s)}</td>${v.map((x) => `<td>${escapeHtml(x)}</td>`).join("")}</tr>`).join("")}
+        </table>
+      </div>
     </div>` : "";
   return `${topBar(true)}
     <div class="hero">${productImage(p, 220)}<span class="counter">1/5</span></div>
@@ -319,8 +347,8 @@ function MeasureDialog(p) {
     <div class="measure-scroll" tabindex="0" role="region" aria-label="실측 사이즈표">
       <table>
         <caption>${p.name}</caption>
-        <thead><tr><th scope="col">사이즈</th>${p.measure.cols.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead>
-        <tbody>${Object.entries(p.measure.rows).map(([size, values]) => `<tr><th scope="row">${size}</th>${values.map((value) => `<td>${value}</td>`).join("")}</tr>`).join("")}</tbody>
+        <thead><tr><th scope="col">사이즈</th>${p.measure.cols.map((c) => `<th scope="col">${escapeHtml(c)}</th>`).join("")}</tr></thead>
+        <tbody>${Object.entries(p.measure.rows).map(([size, values]) => `<tr><th scope="row">${escapeHtml(size)}</th>${values.map((value) => `<td>${escapeHtml(value)}</td>`).join("")}</tr>`).join("")}</tbody>
       </table>
     </div>
   </dialog>`;
@@ -332,7 +360,7 @@ function OptionSheet(p) {
       <div class="handle"></div>
       <div class="sheet-head"><b>옵션 선택</b></div>
       ${p.model || p.measure ? `<div class="size-guide">
-        ${p.model ? `<p class="model-fit">모델 ${p.model.height}cm · ${p.model.size} 착용</p>` : ""}
+        ${p.model ? `<p class="model-fit">모델 ${escapeHtml(p.model.height)}cm · ${escapeHtml(p.model.weight)}kg · ${escapeHtml(p.model.size)} 착용</p>` : ""}
         ${p.measure ? `<button class="measure-trigger" onclick="openMeasure()" aria-haspopup="dialog" aria-controls="measure-dialog">실측표 보기 ›</button>` : ""}
       </div>` : ""}
       <p class="label">사이즈</p>
@@ -398,6 +426,19 @@ function render() {
   const pages = { home: HomePage, detail: DetailPage, cart: CartPage, done: DonePage };
   document.getElementById("app").innerHTML = pages[state.page]();
 }
+window.addEventListener("storage", (event) => {
+  if (event.key !== FIT_STORAGE_KEY && event.key !== null) return;
+  const product = state.page === "detail" ? findProduct(state.productId) : null;
+  const previous = product && visibleFit(product);
+  storedFits = readFits();
+  if (!product || JSON.stringify(previous) === JSON.stringify(visibleFit(product))) return;
+  const measureOpen = document.getElementById("measure-dialog")?.open;
+  render();
+  if (measureOpen) {
+    if (document.getElementById("measure-dialog")) openMeasure();
+    else document.querySelector(".sheet .radio:not(:disabled)")?.focus({ preventScroll: true });
+  }
+});
 render();
 </script>
 </body>
