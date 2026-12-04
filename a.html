@@ -111,6 +111,7 @@
   .done p { font-size: 14px; color: #666; margin-top: 8px; line-height: 1.6; }
 
   .toast { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); background: rgba(17,17,17,0.9); color: #FFF; font-size: 14px; padding: 11px 18px; border-radius: 22px; z-index: 30; white-space: nowrap; }
+  .update-badge { display: inline-block; padding: 3px 6px; border-radius: 4px; background: #EDF5EC; color: #2B653C; font-size: 11px; font-weight: 700; vertical-align: middle; }
   .footer { padding: 28px 16px; font-size: 11px; color: #AAA; text-align: center; }
 </style>
 </head>
@@ -125,7 +126,7 @@
 // ===================================================
 const PRODUCTS = [
   {
-    id: "denim", category: "하의", brand: "데일리핏 스탠다드", name: "와이드 데님 팬츠",
+    id: "denim", itemId: "1001", category: "하의", brand: "데일리핏 스탠다드", name: "와이드 데님 팬츠",
     price: 49900, discount: 20, rating: 4.6, reviews: 128, shape: "pants", color: "#4A6A9A",
     sizes: [{ size: "S", stock: "있음" }, { size: "M", stock: "있음" }, { size: "L", stock: "품절 임박" }],
     measure: { cols: ["허리", "허벅지", "밑위", "총장"], rows: { S: [72, 31, 28, 100], M: [76, 32.5, 29, 101], L: [80, 34, 30, 102] } },
@@ -139,7 +140,7 @@ const PRODUCTS = [
     exchangeFree: true
   },
   {
-    id: "tee", category: "상의", brand: "데일리핏 스탠다드", name: "베이직 반팔 티셔츠",
+    id: "tee", itemId: "1002", category: "상의", brand: "데일리핏 스탠다드", name: "베이직 반팔 티셔츠",
     price: 19900, discount: 10, rating: 4.7, reviews: 312, shape: "tee", color: "#F4F1EA",
     sizes: [{ size: "S", stock: "있음" }, { size: "M", stock: "있음" }, { size: "L", stock: "있음" }],
     measure: { cols: ["어깨", "가슴", "총장"], rows: { S: [44, 50, 66], M: [46, 53, 68], L: [48, 56, 70] } },
@@ -148,7 +149,7 @@ const PRODUCTS = [
     exchangeFree: true
   },
   {
-    id: "shirt", category: "상의", brand: "데일리핏", name: "오버핏 린넨 셔츠",
+    id: "shirt", itemId: "1003", category: "상의", brand: "데일리핏", name: "오버핏 린넨 셔츠",
     price: 39900, discount: 15, rating: 4.5, reviews: 64, shape: "shirt", color: "#D9E2EC",
     sizes: [{ size: "M", stock: "있음" }, { size: "L", stock: "있음" }],
     measure: null, model: { height: 172, weight: 56, size: "M" },
@@ -156,7 +157,7 @@ const PRODUCTS = [
     exchangeFree: true
   },
   {
-    id: "cardigan", category: "아우터", brand: "데일리핏", name: "울 블렌드 니트 가디건",
+    id: "cardigan", itemId: "1004", category: "아우터", brand: "데일리핏", name: "울 블렌드 니트 가디건",
     price: 59900, discount: 25, rating: 4.8, reviews: 87, shape: "cardigan", color: "#B9A48A",
     sizes: [{ size: "FREE", stock: "있음" }],
     measure: { cols: ["어깨", "가슴", "총장"], rows: { FREE: [50, 58, 64] } }, model: { height: 166, weight: 50, size: "FREE" },
@@ -164,7 +165,7 @@ const PRODUCTS = [
     exchangeFree: false
   },
   {
-    id: "skirt", category: "하의", brand: "데일리핏", name: "코튼 롱 스커트",
+    id: "skirt", itemId: "1005", category: "하의", brand: "데일리핏", name: "코튼 롱 스커트",
     price: 34900, discount: 0, rating: 4.4, reviews: 41, shape: "skirt", color: "#2F3A2F",
     sizes: [{ size: "S", stock: "있음" }, { size: "M", stock: "품절" }],
     measure: null, model: null,
@@ -172,13 +173,44 @@ const PRODUCTS = [
     exchangeFree: true
   },
   {
-    id: "bag", category: "가방", brand: "데일리핏 데일리", name: "캔버스 숄더백",
+    id: "bag", itemId: "1006", category: "가방", brand: "데일리핏 데일리", name: "캔버스 숄더백",
     price: 29900, discount: 30, rating: 4.6, reviews: 205, shape: "bag", color: "#E3D7C1",
     sizes: [{ size: "ONE SIZE", stock: "있음" }],
     measure: null, model: null, sizeReview: null,
     exchangeFree: false
   }
 ];
+
+const CONTENT_PREFIX = "dailyfit.content.v1.";
+const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function readContent(itemId, type) {
+  const raw = localStorage.getItem(CONTENT_PREFIX + itemId + "." + type);
+  if (!raw) return null;
+  const record = JSON.parse(raw);
+  if (!record || typeof record !== "object" || Array.isArray(record)) throw new Error("잘못된 저장 데이터");
+  return record;
+}
+function koreaDate() {
+  return new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Seoul", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
+}
+// Only the approved snapshot is used; draft edits never replace published values.
+function publicProduct(p) {
+  try {
+    const approved = readContent(p.itemId, "info")?.published;
+    if (approved) return {...p, measure: approved.measure, model: approved.model};
+  } catch (error) { console.warn("상품 운영 정보를 읽지 못했습니다.", error); }
+  return p;
+}
+function updateBadge(p) {
+  try {
+    const badge = readContent(p.itemId, "badge")?.published;
+    const today = koreaDate();
+    if (badge && badge.start <= today && today <= badge.end && ["롱기장 추가", "숏기장 추가"].includes(badge.text)) {
+      return `<span class="update-badge">${escapeHTML(badge.text)}</span>`;
+    }
+  } catch (error) { console.warn("뱃지를 읽지 못했습니다.", error); }
+  return "";
+}
 
 // ===================================================
 // 2. 화면 상태
@@ -199,7 +231,7 @@ const state = {
 // ===================================================
 const won = (n) => n.toLocaleString("ko-KR") + "원";
 const salePrice = (p) => Math.round(p.price * (100 - p.discount) / 100 / 100) * 100;
-const findProduct = (id) => PRODUCTS.find((p) => p.id === id);
+const findProduct = (id) => publicProduct(PRODUCTS.find((p) => p.id === id));
 const cartCount = () => state.cart.reduce((s, i) => s + i.qty, 0);
 
 function go(page, productId) {
@@ -255,7 +287,7 @@ function HomePage() {
       <button class="card" onclick="go('detail','${p.id}')">
         <div class="thumb">${productImage(p, 100)}</div>
         <p class="brand">${p.brand}</p>
-        <p class="name">${p.name}</p>
+        <p class="name">${p.name} ${updateBadge(p)}</p>
         ${priceRow(p)}
         <p class="rv">★ ${p.rating} · 리뷰 ${p.reviews}</p>
       </button>`).join("")}
@@ -273,15 +305,15 @@ function DetailPage() {
   const sizeTable = p.measure ? `
     <div class="size-table">
       <h4>실측 사이즈 (cm)</h4>
-      <table><tr><th>사이즈</th>${p.measure.cols.map((c) => `<th>${c}</th>`).join("")}</tr>
-      ${Object.entries(p.measure.rows).map(([s, v]) => `<tr><td>${s}</td>${v.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}
+      <table><tr><th>사이즈</th>${p.measure.cols.map((c) => `<th>${escapeHTML(c)}</th>`).join("")}</tr>
+      ${Object.entries(p.measure.rows).map(([s, v]) => `<tr><td>${s}</td>${v.map((x) => `<td>${escapeHTML(x)}</td>`).join("")}</tr>`).join("")}
       </table>
     </div>` : "";
   return `${topBar(true)}
     <div class="hero">${productImage(p, 220)}<span class="counter">1/5</span></div>
     <div class="info">
       <p class="brand">${p.brand} ›</p>
-      <p class="name">${p.name}</p>
+      <p class="name">${p.name} ${updateBadge(p)}</p>
       ${p.discount ? `<p class="origin">${won(p.price)}</p>` : ""}
       ${priceRow(p)}
       <p class="rv">★ ${p.rating} · 리뷰 ${p.reviews}</p>
@@ -319,8 +351,8 @@ function MeasureDialog(p) {
     <div class="measure-scroll" tabindex="0" role="region" aria-label="실측 사이즈표">
       <table>
         <caption>${p.name}</caption>
-        <thead><tr><th scope="col">사이즈</th>${p.measure.cols.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead>
-        <tbody>${Object.entries(p.measure.rows).map(([size, values]) => `<tr><th scope="row">${size}</th>${values.map((value) => `<td>${value}</td>`).join("")}</tr>`).join("")}</tbody>
+        <thead><tr><th scope="col">사이즈</th>${p.measure.cols.map((c) => `<th scope="col">${escapeHTML(c)}</th>`).join("")}</tr></thead>
+        <tbody>${Object.entries(p.measure.rows).map(([size, values]) => `<tr><th scope="row">${size}</th>${values.map((value) => `<td>${escapeHTML(value)}</td>`).join("")}</tr>`).join("")}</tbody>
       </table>
     </div>
   </dialog>`;
@@ -332,7 +364,7 @@ function OptionSheet(p) {
       <div class="handle"></div>
       <div class="sheet-head"><b>옵션 선택</b></div>
       ${p.model || p.measure ? `<div class="size-guide">
-        ${p.model ? `<p class="model-fit">모델 ${p.model.height}cm · ${p.model.size} 착용</p>` : ""}
+        ${p.model ? `<p class="model-fit">모델 ${escapeHTML(p.model.height)}cm · ${escapeHTML(p.model.weight)}kg · ${escapeHTML(p.model.size)} 착용</p>` : ""}
         ${p.measure ? `<button class="measure-trigger" onclick="openMeasure()" aria-haspopup="dialog" aria-controls="measure-dialog">실측표 보기 ›</button>` : ""}
       </div>` : ""}
       <p class="label">사이즈</p>
@@ -399,6 +431,25 @@ function render() {
   document.getElementById("app").innerHTML = pages[state.page]();
 }
 render();
+function refreshContent() {
+  const dialogOpen = document.getElementById("measure-dialog")?.open;
+  const sheetScroll = document.querySelector(".sheet")?.scrollTop || 0;
+  render();
+  if (dialogOpen) openMeasure();
+  const sheet = document.querySelector(".sheet");
+  if (sheet) sheet.scrollTop = sheetScroll;
+}
+window.addEventListener("storage", (event) => {
+  if (event.key === null || event.key.startsWith(CONTENT_PREFIX)) refreshContent();
+});
+// Refresh at the next Korean calendar-day boundary, including while a PDP is open.
+let lastBadgeDate = koreaDate();
+setInterval(() => {
+  const today = koreaDate();
+  if (today !== lastBadgeDate) { lastBadgeDate = today; refreshContent(); }
+}, 1000);
+window.addEventListener("pageshow", refreshContent);
+window.addEventListener("focus", refreshContent);
 </script>
 </body>
 </html>
