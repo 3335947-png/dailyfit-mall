@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>데일리핏 · 상품 운영</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:#20262c;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}button,input,select,textarea{font:inherit}button,a,input,select,textarea{outline-offset:4px}button{cursor:pointer;border:1px solid #d8dce2;border-radius:8px;padding:10px 16px;background:white;color:inherit}button:disabled{cursor:not-allowed;opacity:.4}button.active,button.primary{background:#214a3c;color:white;border-color:#214a3c}header{background:white;border-bottom:1px solid #e3e6eb;padding:18px max(24px,calc((100vw - 1120px)/2));display:flex;align-items:center;justify-content:space-between;gap:20px}header strong{font-size:20px}header small{display:block;color:#6a737c;font-size:12px}a{color:#214a3c}main{max-width:1120px;margin:32px auto;padding:0 24px}.intro{display:flex;justify-content:space-between;align-items:center;gap:16px}h1{font-size:26px;margin:0}h2{font-size:19px;margin:0}p{margin:8px 0;color:#616c76}.roles{display:flex;gap:8px}.panel{background:white;border:1px solid #e1e5ea;border-radius:14px;padding:24px;margin-top:20px}.toolbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.toolbar label{font-weight:700}select,input,textarea{border:1px solid #ccd2d9;border-radius:6px;padding:9px 10px;background:white;color:#20262c;max-width:100%}input{width:100%}input:disabled,select:disabled,textarea:disabled{background:#f2f4f6;color:#56616b;opacity:1}fieldset{border:0;padding:0;margin:20px 0 0;min-width:0}.tabs{display:flex;gap:8px;margin-top:24px}.heading{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.status{font-size:12px;padding:4px 10px;border-radius:20px;background:#edf0f3;color:#56616b}.status.pending{background:#fff3d4;color:#765500}.status.approved{background:#e4f3ea;color:#21613f}.status.rejected{background:#ffeded;color:#a73333}.table-scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:540px;margin-top:12px}th,td{padding:10px;border:1px solid #e1e5ea;text-align:center}th{background:#f7f8fa}th input{min-width:95px}td input{min-width:85px}th:first-child{width:100px}.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}.fields label{display:grid;gap:6px}.section-label{font-weight:700;margin-top:24px;color:#20262c}.hint{font-size:12px}.error{color:#b32f36}.notice{background:#f0f5f2;color:#325344;border-radius:8px;padding:12px 16px;margin:16px 0}.rejection{background:#fff1f1;color:#a73333}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;border-top:1px solid #eee;padding-top:20px}.review{margin-top:20px}.review label{display:block;font-weight:700}.review textarea{display:block;width:100%;margin-top:6px;resize:vertical}#message{min-height:24px;margin-top:12px}details{margin-top:18px}pre{white-space:pre-wrap;font-size:12px;background:#f7f8fa;padding:12px;border-radius:8px}footer{margin:24px 0;font-size:12px;color:#7a838b}@media(max-width:650px){header{padding:16px;align-items:flex-start;flex-direction:column}main{padding:0 16px;margin-top:24px}.panel{padding:16px}.intro{align-items:flex-start;flex-direction:column}.fields{grid-template-columns:1fr}.roles button{padding:9px 12px}.tabs button{flex:1;padding:10px}}
+</style>
+</head>
+<body>
+<header><div><strong>데일리핏 <span style="font-weight:400">/ 상품 운영</span></strong><small>BACK OFFICE · 실습용</small></div><div class="roles" aria-label="역할 전환"><button id="md" onclick="setRole('md')">작성자(MD)</button><button id="lead" onclick="setRole('lead')">검토자(리드)</button></div></header>
+<main>
+<div class="intro"><div><h1>상품 콘텐츠 관리</h1><p>실측·모델 정보와 사이즈 업데이트 뱃지를 검수하고 발행합니다.</p></div><a href="a.html" target="_blank" rel="noopener">고객 화면 열기 ↗</a></div>
+<p id="permission" class="notice"></p>
+<section class="panel toolbar"><label for="product">상품 번호 (item id)</label><select id="product" onchange="selectProduct(this.value)"></select><span id="product-meta" class="hint"></span></section>
+<nav class="tabs" aria-label="관리 항목"><button id="info-tab" onclick="setType('info')">실측표 · 모델 정보</button><button id="badge-tab" onclick="setType('badge')">사이즈 업데이트 뱃지</button></nav>
+<section class="panel" aria-labelledby="content-title"><div id="editor"></div><p id="message" role="status" aria-live="polite"></p></section>
+<footer>같은 브라우저의 동일한 사이트에서 고객 화면과 실시간 연동됩니다. 역할 전환은 실습용이며 로그인 기능은 없습니다.</footer>
+</main>
+<script>
+const PRODUCTS = [
+  {
+    id: "denim", itemId: "1001", category: "하의", brand: "데일리핏 스탠다드", name: "와이드 데님 팬츠",
+    price: 49900, discount: 20, rating: 4.6, reviews: 128, shape: "pants", color: "#4A6A9A",
+    sizes: [{ size: "S", stock: "있음" }, { size: "M", stock: "있음" }, { size: "L", stock: "품절 임박" }],
+    measure: { cols: ["허리", "허벅지", "밑위", "총장"], rows: { S: [72, 31, 28, 100], M: [76, 32.5, 29, 101], L: [80, 34, 30, 102] } },
+    model: { height: 168, weight: 54, size: "M" },
+    sizeReview: { count: 128, small: 62, fit: 31, large: 7,
+      similar: [
+        { body: "165cm · 55kg", bought: "M", text: "허리가 살짝 작아요. 평소 M인데 L도 괜찮았을 듯해요." },
+        { body: "168cm · 53kg", bought: "M", text: "길이는 딱 좋고 허리는 조금 타이트해요." },
+        { body: "162cm · 52kg", bought: "L", text: "한 치수 크게 샀더니 편하게 맞아요." }
+      ] },
+    exchangeFree: true
+  },
+  {
+    id: "tee", itemId: "1002", category: "상의", brand: "데일리핏 스탠다드", name: "베이직 반팔 티셔츠",
+    price: 19900, discount: 10, rating: 4.7, reviews: 312, shape: "tee", color: "#F4F1EA",
+    sizes: [{ size: "S", stock: "있음" }, { size: "M", stock: "있음" }, { size: "L", stock: "있음" }],
+    measure: { cols: ["어깨", "가슴", "총장"], rows: { S: [44, 50, 66], M: [46, 53, 68], L: [48, 56, 70] } },
+    model: null,
+    sizeReview: { count: 96, small: 12, fit: 80, large: 8, similar: [] },
+    exchangeFree: true
+  },
+  {
+    id: "shirt", itemId: "1003", category: "상의", brand: "데일리핏", name: "오버핏 린넨 셔츠",
+    price: 39900, discount: 15, rating: 4.5, reviews: 64, shape: "shirt", color: "#D9E2EC",
+    sizes: [{ size: "M", stock: "있음" }, { size: "L", stock: "있음" }],
+    measure: null, model: { height: 172, weight: 56, size: "M" },
+    sizeReview: { count: 14, small: 20, fit: 70, large: 10, similar: [] },
+    exchangeFree: true
+  },
+  {
+    id: "cardigan", itemId: "1004", category: "아우터", brand: "데일리핏", name: "울 블렌드 니트 가디건",
+    price: 59900, discount: 25, rating: 4.8, reviews: 87, shape: "cardigan", color: "#B9A48A",
+    sizes: [{ size: "FREE", stock: "있음" }],
+    measure: { cols: ["어깨", "가슴", "총장"], rows: { FREE: [50, 58, 64] } }, model: { height: 166, weight: 50, size: "FREE" },
+    sizeReview: { count: 87, small: 5, fit: 85, large: 10, similar: [] },
+    exchangeFree: false
+  },
+  {
+    id: "skirt", itemId: "1005", category: "하의", brand: "데일리핏", name: "코튼 롱 스커트",
+    price: 34900, discount: 0, rating: 4.4, reviews: 41, shape: "skirt", color: "#2F3A2F",
+    sizes: [{ size: "S", stock: "있음" }, { size: "M", stock: "품절" }],
+    measure: null, model: null,
+    sizeReview: { count: 41, small: 30, fit: 60, large: 10, similar: [] },
+    exchangeFree: true
+  },
+  {
+    id: "bag", itemId: "1006", category: "가방", brand: "데일리핏 데일리", name: "캔버스 숄더백",
+    price: 29900, discount: 30, rating: 4.6, reviews: 205, shape: "bag", color: "#E3D7C1",
+    sizes: [{ size: "ONE SIZE", stock: "있음" }],
+    measure: null, model: null, sizeReview: null,
+    exchangeFree: false
+  }
+];const CONTENT_PREFIX = "dailyfit.content.v1.";
+const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function readContent(itemId, type) {
+  const raw = localStorage.getItem(CONTENT_PREFIX + itemId + "." + type);
+  if (!raw) return null;
+  const record = JSON.parse(raw);
+  if (!record || typeof record !== "object" || Array.isArray(record)) throw new Error("잘못된 저장 데이터");
+  return record;
+}
+function koreaDate() {
+  return new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Seoul", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
+}
+const ui = {role:"md", itemId:"1001", type:"info"};
+const statusNames = {empty:"미입력", pending:"검수 대기", approved:"검수 완료", rejected:"수정 요청"};
+let record;
+let storageReady = true;
+const clone = (value) => JSON.parse(JSON.stringify(value));
+const product = () => PRODUCTS.find(p => p.itemId === ui.itemId);
+function initialDraft(p, type) {
+  if (type === "badge") return {text:"롱기장 추가", start:"", end:""};
+  const defaults = p.id === "denim" ? ["허리","허벅지","밑위","총장"] : p.id === "skirt" ? ["허리","힙","밑단","총장"] : p.id === "bag" ? ["가로","세로","폭","끈 길이"] : ["어깨","가슴","총장","소매"];
+  const cols = [...(p.measure?.cols || defaults)];
+  while (cols.length < 4) cols.push("소매");
+  return {measure:{cols, rows:Object.fromEntries(p.sizes.map(s => [s.size, cols.map((_,i) => p.measure?.rows[s.size]?.[i] ?? "")]))}, model:{height:p.model?.height ?? "", weight:p.model?.weight ?? "", size:p.model?.size ?? ""}};
+}
+function loadRecord() {
+  try {
+    record = readContent(ui.itemId, ui.type) || {status:"empty", draft:initialDraft(product(), ui.type), published:null, reason:""};
+    if (!record.draft || !statusNames[record.status]) throw new Error("잘못된 저장 데이터");
+    storageReady = true;
+  } catch (error) {
+    storageReady = false;
+    record = {status:"empty", draft:initialDraft(product(), ui.type), published:null, reason:""};
+  }
+}
+function message(text, error = false) {
+  const el = document.getElementById("message");
+  el.textContent = text;
+  el.className = error ? "error" : "";
+}
+function persist(next) {
+  try {
+    localStorage.setItem(CONTENT_PREFIX + ui.itemId + "." + ui.type, JSON.stringify(next));
+    record = next;
+    return true;
+  } catch (error) {
+    storageReady = false;
+    message("저장하지 못했습니다. 브라우저 저장 공간과 사이트 저장 권한을 확인하고 새로고침해주세요.", true);
+    updateControls();
+    return false;
+  }
+}
+function setRole(role) { ui.role = role; loadRecord(); render(); }
+function selectProduct(id) { ui.itemId = id; loadRecord(); render(); }
+function setType(type) { ui.type = type; loadRecord(); render(); }
+function positiveNumber(value, min, max) {
+  return /^\d+(\.\d+)?$/.test(String(value)) && Number(value) >= min && Number(value) <= max;
+}
+function validation(draft = record.draft) {
+  if (ui.type === "badge") {
+    if (!["롱기장 추가","숏기장 추가"].includes(draft.text)) return "뱃지 문구를 선택해주세요.";
+    if (![draft.start,draft.end].every(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d + "T00:00:00+09:00")))) return "노출 시작일과 종료일을 입력해주세요.";
+    if (draft.start > draft.end) return "종료일은 시작일과 같거나 이후여야 합니다.";
+    return "";
+  }
+  const {measure, model} = draft;
+  if (measure.cols.length !== 4 || measure.cols.some(c => !c.trim())) return "실측 4항목 이름을 모두 입력해주세요.";
+  const values = product().sizes.flatMap(s => measure.rows[s.size] || []);
+  if (values.some(v => v !== "" && !positiveNumber(v, 0.01, 300))) return "숫자(cm)로 입력해주세요";
+  if (values.length !== product().sizes.length * 4 || values.some(v => v === "")) return "실측 4항목과 모든 사이즈 값을 입력해주세요.";
+  if (!positiveNumber(model.height, 100, 250) || !positiveNumber(model.weight, 20, 250)) return "모델 키(100~250cm)와 몸무게(20~250kg)를 숫자로 입력해주세요.";
+  if (!product().sizes.some(s => s.size === model.size)) return "모델 착용 사이즈를 선택해주세요.";
+  return "";
+}
+function collectDraft() {
+  const form = document.getElementById("content-form");
+  if (ui.type === "badge") return {text:form.elements.badgeText.value, start:form.elements.start.value, end:form.elements.end.value};
+  return {measure:{cols:[0,1,2,3].map(i => form.elements["col"+i].value), rows:Object.fromEntries(product().sizes.map((s, row) => [s.size,[0,1,2,3].map(i => form.elements[`value${row}_${i}`].value)]))}, model:{height:form.elements.height.value, weight:form.elements.weight.value, size:form.elements.modelSize.value}};
+}
+function editDraft() {
+  if (ui.role !== "md" || !storageReady) return;
+  const next = {...record, draft:collectDraft()};
+  // Editing a published or submitted version requires another review.
+  if (["approved","pending"].includes(next.status)) next.status = "pending";
+  if (!persist(next)) return;
+  updateControls();
+  message("임시 저장되었습니다.");
+}
+function updateControls() {
+  const md = ui.role === "md" && storageReady;
+  const lead = ui.role === "lead" && storageReady;
+  const error = validation();
+  document.getElementById("validation").textContent = error;
+  document.getElementById("request").disabled = !md || !!error;
+  document.getElementById("approve").disabled = !lead || record.status !== "pending" || !!error;
+  document.getElementById("reject").disabled = !lead || record.status !== "pending" || !document.getElementById("reason").value.trim();
+  document.getElementById("reason").disabled = !lead || record.status !== "pending";
+  document.getElementById("content-fields").disabled = !md;
+  const status = document.getElementById("status");
+  status.textContent = statusNames[record.status];
+  status.className = "status " + record.status;
+}
+function transition(action) {
+  if (!storageReady) return;
+  // Reload on every action: a different admin tab may have edited this record.
+  const previous = JSON.stringify(record);
+  loadRecord();
+  if (!storageReady) { render(); return; }
+  if (previous !== JSON.stringify(record)) { render(); message("다른 탭에서 변경되었습니다. 최신 내용을 확인하고 다시 처리해주세요.", true); return; }
+  const next = clone(record);
+  if (action === "request") {
+    if (ui.role !== "md" || validation()) return;
+    next.status = "pending"; next.reason = "";
+  } else {
+    if (ui.role !== "lead" || record.status !== "pending") return;
+    if (action === "approve") {
+      if (validation()) return;
+      next.published = clone(next.draft);
+      next.status = "approved"; next.reason = "";
+    } else if (action === "reject") {
+      const reason = document.getElementById("reason").value.trim();
+      if (!reason) return;
+      next.status = "rejected"; next.reason = reason;
+    } else return;
+  }
+  next.updatedAt = new Date().toISOString();
+  if (persist(next)) { render(); message(action === "approve" ? "승인되었습니다. 고객 화면에 반영됩니다." : action === "reject" ? "수정 요청과 반려 사유가 저장되었습니다." : "검수를 요청했습니다."); }
+}
+function infoFields(d) {
+  return `<p class="section-label">실측표 <span class="hint">· cm</span></p><p class="hint">실측 항목 4개 · 품절을 포함한 전체 사이즈 · 0 초과 300cm 이하</p>
+  <div class="table-scroll"><table><thead><tr><th scope="col">사이즈</th>${d.measure.cols.map((c,i) => `<th scope="col"><input name="col${i}" aria-label="실측 항목 ${i+1}" maxlength="30" value="${escapeHTML(c)}"></th>`).join("")}</tr></thead><tbody>${product().sizes.map((s,row) => `<tr><th scope="row">${s.size}</th>${d.measure.cols.map((_,i) => `<td><input name="value${row}_${i}" aria-label="${s.size} 실측 ${i+1} (cm)" inputmode="decimal" value="${escapeHTML(d.measure.rows[s.size][i])}"></td>`).join("")}</tr>`).join("")}</tbody></table></div>
+  <p class="section-label">모델 착용 정보</p><div class="fields"><label>키 (cm)<input name="height" inputmode="decimal" value="${escapeHTML(d.model.height)}"></label><label>몸무게 (kg)<input name="weight" inputmode="decimal" value="${escapeHTML(d.model.weight)}"></label><label>착용 사이즈<select name="modelSize"><option value="">선택해주세요</option>${product().sizes.map(s => `<option ${d.model.size === s.size ? "selected" : ""}>${s.size}</option>`).join("")}</select></label></div>`;
+}
+function badgeFields(d) {
+  return `<div class="fields"><label>뱃지 문구<select name="badgeText">${["롱기장 추가","숏기장 추가"].map(text => `<option ${text === d.text ? "selected" : ""}>${text}</option>`).join("")}</select></label><label>노출 시작일<input name="start" type="date" value="${escapeHTML(d.start)}"></label><label>노출 종료일<input name="end" type="date" value="${escapeHTML(d.end)}"></label></div><p class="hint">한국 시간(KST) 기준 · 시작일 00:00부터 종료일 23:59:59까지 노출합니다. 승인되어도 기간 전·후에는 자동으로 숨겨집니다.</p>`;
+}
+function render() {
+  document.getElementById("md").className = ui.role === "md" ? "active" : "";
+  document.getElementById("lead").className = ui.role === "lead" ? "active" : "";
+  document.getElementById("md").setAttribute("aria-pressed", ui.role === "md");
+  document.getElementById("lead").setAttribute("aria-pressed", ui.role === "lead");
+  document.getElementById("permission").textContent = ui.role === "md" ? "작성자(MD) · 입력 및 수정, 검수 요청이 가능합니다. 입력한 내용은 자동 저장됩니다." : "검토자(리드) · 내용을 조회하고 승인하거나 반려할 수 있습니다. 반려 사유는 필수입니다.";
+  document.getElementById("product-meta").textContent = "전체 사이즈: " + product().sizes.map(s => s.size).join(" / ");
+  document.getElementById("info-tab").className = ui.type === "info" ? "active" : "";
+  document.getElementById("badge-tab").className = ui.type === "badge" ? "active" : "";
+  const baseline = ui.type === "info" && (product().measure || product().model);
+  document.getElementById("editor").innerHTML = `<div class="heading"><h2 id="content-title">${ui.type === "info" ? "실측표 · 모델 정보" : "사이즈 업데이트 뱃지"}</h2><span id="status"></span></div>
+    <p class="hint">미입력 → 검수 대기 → 검수 완료 / 수정 요청</p>
+    ${record.published ? `<p class="notice">승인본이 저장되어 있습니다. 수정·재검수 중에도 마지막 승인본이 고객 화면에 유지됩니다.${ui.type === "badge" ? " 뱃지는 노출 기간에만 표시됩니다." : ""}</p>` : `<p class="hint">새로 입력한 정보는 승인 전까지 고객 화면에 노출되지 않습니다.${baseline ? " 기존 상품에 등록된 정보는 유지됩니다." : ""}</p>`}
+    ${record.reason ? `<p class="notice rejection">반려 사유: ${escapeHTML(record.reason)}</p>` : ""}
+    <form id="content-form" onsubmit="return false" oninput="editDraft()" onchange="editDraft()"><fieldset id="content-fields">${ui.type === "info" ? infoFields(record.draft) : badgeFields(record.draft)}</fieldset></form>
+    <p id="validation" class="error" role="alert"></p>
+    <div class="review"><label for="reason">반려 사유</label><textarea id="reason" rows="2" maxlength="1000" placeholder="수정이 필요한 내용을 입력해주세요" oninput="updateControls()"></textarea></div>
+    <div class="actions"><button id="request" class="primary" onclick="transition('request')">검수 요청</button><button id="approve" class="primary" onclick="transition('approve')">승인</button><button id="reject" onclick="transition('reject')">반려</button></div>
+    ${record.published ? `<details><summary>마지막 승인본 확인</summary><pre>${escapeHTML(JSON.stringify(record.published,null,2))}</pre></details>` : ""}`;
+  updateControls();
+  message(storageReady ? "" : "저장 데이터를 읽지 못했습니다. 브라우저의 사이트 저장 권한과 데이터를 확인하고 새로고침해주세요.", !storageReady);
+}
+document.getElementById("product").innerHTML = PRODUCTS.map(p => `<option value="${p.itemId}">${p.itemId} · ${p.name}</option>`).join("");
+loadRecord(); render();
+window.addEventListener("storage", (event) => {
+  if (event.key === null || event.key === CONTENT_PREFIX + ui.itemId + "." + ui.type) { loadRecord(); render(); message("다른 탭의 최신 변경사항을 반영했습니다."); }
+});
+</script>
+</body>
+</html>
