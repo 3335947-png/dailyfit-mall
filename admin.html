@@ -112,7 +112,7 @@ function loadRecord() {
 function message(text, error = false) {
   const el = document.getElementById("message");
   el.textContent = text;
-  el.className = error ? "error" : "";
+  el.className = error ? "error" : text ? "notice" : "";
 }
 function persist(next) {
   try {
@@ -155,19 +155,27 @@ function collectDraft() {
 }
 function editDraft() {
   if (ui.role !== "md" || !storageReady) return;
-  const next = {...record, draft:collectDraft()};
+  const draft = collectDraft();
+  // Form values are strings, including numbers loaded from existing product data.
+  const serialize = value => JSON.stringify(value, (_, v) => typeof v === "number" ? String(v) : v);
+  if (serialize(draft) === serialize(record.draft)) return;
+  const next = {...record, draft, reviewRequested:false};
   // Editing a published or submitted version requires another review.
   if (["approved","pending"].includes(next.status)) next.status = "pending";
   if (!persist(next)) return;
   updateControls();
   message("임시 저장되었습니다.");
 }
+function awaitingReview() {
+  // Existing pending records without this flag have already been submitted.
+  return record.status === "pending" && record.reviewRequested !== false;
+}
 function updateControls() {
   const md = ui.role === "md" && storageReady;
   const lead = ui.role === "lead" && storageReady;
   const error = validation();
   document.getElementById("validation").textContent = error;
-  document.getElementById("request").disabled = !md || !!error;
+  document.getElementById("request").disabled = !md || !!error || awaitingReview();
   document.getElementById("approve").disabled = !lead || record.status !== "pending" || !!error;
   document.getElementById("reject").disabled = !lead || record.status !== "pending" || !document.getElementById("reason").value.trim();
   document.getElementById("reason").disabled = !lead || record.status !== "pending";
@@ -185,8 +193,8 @@ function transition(action) {
   if (previous !== JSON.stringify(record)) { render(); message("다른 탭에서 변경되었습니다. 최신 내용을 확인하고 다시 처리해주세요.", true); return; }
   const next = clone(record);
   if (action === "request") {
-    if (ui.role !== "md" || validation()) return;
-    next.status = "pending"; next.reason = "";
+    if (ui.role !== "md" || validation() || awaitingReview()) return;
+    next.status = "pending"; next.reason = ""; next.reviewRequested = true;
   } else {
     if (ui.role !== "lead" || record.status !== "pending") return;
     if (action === "approve") {
@@ -200,7 +208,7 @@ function transition(action) {
     } else return;
   }
   next.updatedAt = new Date().toISOString();
-  if (persist(next)) { render(); message(action === "approve" ? "승인되었습니다. 고객 화면에 반영됩니다." : action === "reject" ? "수정 요청과 반려 사유가 저장되었습니다." : "검수를 요청했습니다."); }
+  if (persist(next)) { render(); message(action === "approve" ? "승인되었습니다. 고객 화면에 반영됩니다." : action === "reject" ? "수정 요청과 반려 사유가 저장되었습니다." : "검수 요청이 완료되었습니다."); }
 }
 function infoFields(d) {
   return `<p class="section-label">실측표 <span class="hint">· cm</span></p><p class="hint">실측 항목 4개 · 품절을 포함한 전체 사이즈 · 0 초과 300cm 이하</p>
@@ -228,6 +236,7 @@ function render() {
     <p id="validation" class="error" role="alert"></p>
     <div class="review"><label for="reason">반려 사유</label><textarea id="reason" rows="2" maxlength="1000" placeholder="수정이 필요한 내용을 입력해주세요" oninput="updateControls()"></textarea></div>
     <div class="actions"><button id="request" class="primary" onclick="transition('request')">검수 요청</button><button id="approve" class="primary" onclick="transition('approve')">승인</button><button id="reject" onclick="transition('reject')">반려</button></div>
+    ${ui.role === "md" && awaitingReview() ? `<p class="hint">검수 대기 중입니다. 내용을 수정하면 다시 검수를 요청할 수 있습니다.</p>` : ""}
     ${record.published ? `<details><summary>마지막 승인본 확인</summary><pre>${escapeHTML(JSON.stringify(record.published,null,2))}</pre></details>` : ""}`;
   updateControls();
   message(storageReady ? "" : "저장 데이터를 읽지 못했습니다. 브라우저의 사이트 저장 권한과 데이터를 확인하고 새로고침해주세요.", !storageReady);
